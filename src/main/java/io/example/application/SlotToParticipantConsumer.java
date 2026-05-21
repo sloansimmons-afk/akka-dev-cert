@@ -5,8 +5,6 @@ import akka.javasdk.annotations.Consume;
 import akka.javasdk.client.ComponentClient;
 import akka.javasdk.consumer.Consumer;
 import io.example.domain.BookingEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 // This class is responsible for consuming events from the booking
 // slot entity and turning those into command calls on the
@@ -16,14 +14,62 @@ import org.slf4j.LoggerFactory;
 public class SlotToParticipantConsumer extends Consumer {
 
     private final ComponentClient client;
-    private final Logger logger = LoggerFactory.getLogger(getClass());
 
     public SlotToParticipantConsumer(ComponentClient client) {
         this.client = client;
     }
 
     public Effect onEvent(BookingEvent event) {
-        // Supply your own implementation
+        String participantSlotId = participantSlotId(event);
+
+        switch (event) {
+            case BookingEvent.ParticipantMarkedAvailable e -> {
+                client
+                    .forEventSourcedEntity(participantSlotId)
+                    .method(ParticipantSlotEntity::markAvailable)
+                    .invoke(
+                        new ParticipantSlotEntity.Commands.MarkAvailable(
+                            e.slotId(),
+                            e.participantId(),
+                            e.participantType()));
+            }
+
+            case BookingEvent.ParticipantUnmarkedAvailable e -> {
+                client
+                    .forEventSourcedEntity(participantSlotId)
+                    .method(ParticipantSlotEntity::unmarkAvailable)
+                    .invoke(
+                        new ParticipantSlotEntity.Commands.UnmarkAvailable(
+                            e.slotId(),
+                            e.participantId(),
+                            e.participantType()));
+            }
+
+            case BookingEvent.ParticipantBooked e -> {
+                client
+                    .forEventSourcedEntity(participantSlotId)
+                    .method(ParticipantSlotEntity::book)
+                    .invoke(
+                        new ParticipantSlotEntity.Commands.Book(
+                            e.slotId(),
+                            e.participantId(),
+                            e.participantType(),
+                            e.bookingId()));
+            }
+
+            case BookingEvent.ParticipantCanceled e -> {
+                client
+                    .forEventSourcedEntity(participantSlotId)
+                    .method(ParticipantSlotEntity::cancel)
+                    .invoke(
+                        new ParticipantSlotEntity.Commands.Cancel(
+                            e.slotId(),
+                            e.participantId(),
+                            e.participantType(),
+                            e.bookingId()));
+            }
+        }
+
         return effects().done();
     }
 

@@ -21,16 +21,31 @@ import akka.javasdk.annotations.FunctionTool;
 @Component(id = "flight-conditions-agent")
 public class FlightConditionsAgent extends Agent {
 
-    record ConditionsReport(String timeSlotId, Boolean meetsRequirements) {
+    public record ConditionsReport(String timeSlotId, Boolean meetsRequirements) {
     }
 
     private static final String SYSTEM_MESSAGE = """
-            You are an agent responsible for evaluating flight conditions...
+            You are an agent responsible for evaluating flight training weather conditions.
+
+            You must decide whether a flight training booking can proceed.
+
+            You have exactly one callable tool:
+            - getWeatherForecast
+
+            Minimum requirements:
+            - visibility must be at least 5 statute miles
+            - wind speed must be 20 knots or less
+            - cloud ceiling must be at least 3000 feet
+            - thunderstorms, freezing rain, or severe turbulence are not acceptable
+
+            Return only a ConditionsReport (response schema, not a tool) object with:
+            - timeSlotId
+            - meetsRequirements
             """.stripIndent();
 
     public Effect<ConditionsReport> query(String timeSlotId) {
         return effects().systemMessage(SYSTEM_MESSAGE)
-                .userMessage("Validate the conditions...")
+                .userMessage("Evaluate flight conditions for time slot: " + timeSlotId)
                 .responseAs(ConditionsReport.class)
                 .thenReply();
     }
@@ -44,6 +59,20 @@ public class FlightConditionsAgent extends Agent {
      */
     @FunctionTool(description = "Queries the weather conditions as they are forecasted based on the time slot ID of the training session booking")
     private String getWeatherForecast(String timeSlotId) {
-        return "queried or mock weather conditions.";
+        if (timeSlotId.contains("-13")) {
+            return """
+                visibility: 2 statute miles
+                wind: 30 knots
+                ceiling: 1000 feet
+                hazards: thunderstorms
+                """;
+        }
+
+        return """
+            visibility: 10 statute miles
+            wind: 8 knots
+            ceiling: 6000 feet
+            hazards: none
+            """;
     }
 }
